@@ -84,7 +84,7 @@ As an example, the code below will result in undefined behaviour:
 [include asymmetric.qbk]
 
 
-[section Implementations: fcontext_t, ucontext_t and WinFiber]
+[section Implementations: fcontext_t, inline-asm, ucontext_t and WinFiber]
 
 [heading fcontext_t]
 
@@ -92,6 +92,15 @@ The implementation uses __fcontext__ per default. fcontext_t is based on
 assembler and not available for all platforms. It provides a much better
 performance than __ucontext__
 (the context switch takes two magnitudes of order less CPU cycles) and __winfib__.
+
+
+[heading inline-asm]
+
+With GCC and Clang the context switch can be compiled into the code that uses
+the coroutine instead of being called as a function of __boost_context__. This
+is enabled by compiling with `BOOST_USE_INLINE_ASM` and b2 property
+`context-impl=inline-asm`. Section [link coroutine2.inline_asm Inline assembly]
+describes the benefits, the behaviour and the required compiler options.
 
 
 [heading ucontext_t]

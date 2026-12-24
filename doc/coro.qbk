@@ -52,6 +52,7 @@
 [def __forced_unwind__ ['detail::forced_unwind]]
 [def __getline__ ['std::getline()]]
 [def __handle_read__ ['session::handle_read()]]
+[def __inline_asm__ ['inline-asm]]
 [def __io_service__ ['boost::asio::io_sevice]]
 [def __pooled_fixedsize__ ['pooled_fixedsize_stack]]
 [def __protected_allocator__ ['protected_fixedsize]]
@@ -86,4 +87,5 @@
 [include stack.qbk]
 [include performance.qbk]
 [include architectures.qbk]
+[include inline_asm.qbk]
 [include acknowledgements.qbk]

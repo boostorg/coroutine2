@@ -1,0 +1,184 @@
+[/
+          Copyright Oliver Kowalke 2026.
+ Distributed under the Boost Software License, Version 1.0.
+    (See accompanying file LICENSE_1_0.txt or copy at
+          http://www.boost.org/LICENSE_1_0.txt
+]
+
+[section:inline_asm Inline assembly]
+
+By default a context switch calls a function of the __boost_context__ binary
+that is written in assembler (__fcontext__). With GCC and Clang
+__boost_context__ can emit the switch as GNU inline assembly instead, directly
+in the code that uses the coroutine. This implementation is called
+__inline_asm__ and has to be enabled explicitly.
+
+The interface of __push_coro__ and __pull_coro__ does not change; the same
+source code works with both implementations.
+
+
+[heading How it works]
+
+__push_coro_op__ and __pull_coro_op__ switch the context by resuming a
+`boost::context::fiber`. With fcontext_t this is a call of `jump_fcontext()`.
+With __inline_asm__ the instructions of the switch become part of the function
+that resumes the fiber: a member function of the coroutine or, if the compiler
+inlines that one as well, the function of the application that calls it.
+__boost_coroutine__ consists of headers only, so the switch is compiled into
+every translation unit that uses coroutines, with the compiler options of that
+translation unit.
+
+The application still has to be linked with __boost_context__, which contains
+`make_fcontext()`, the function that prepares the stack of a new coroutine.
+
+
+[heading Benefits]
+
+* The compiler knows which registers the switch changes and saves only the
+  values that it still needs. `jump_fcontext()` saves and restores all registers
+  that a function has to preserve, on every switch.
+* On x86 the switch loads the floating-point control registers (MXCSR and the
+  x87 control word) only if the two contexts use different settings.
+  `jump_fcontext()` loads them on every switch.
+* Each place that switches has an indirect jump of its own, which the processor
+  predicts separately.
+* With __inline_asm__ __boost_context__ is built from C++ sources only. The
+  default implementation has separate assembler sources for each architecture,
+  ABI and binary format.
+
+The [@boost:/libs/context/doc/html/context/rationale.html rationale] of
+__boost_context__ describes the technique in detail.
+
+Whether a program becomes faster depends on the compiler and on the code around
+the switch. The following was measured with GCC 16.2.1 and Clang 23.1.7 on an
+Intel Xeon E5-2620 v4 under Linux (x86_64), as the fastest of many short runs,
+for coroutines that do nothing but pass values:
+
+* A recursive function that passes its values from varying depths of the stack
+  takes 17 % to 19 % fewer CPU cycles per value with __inline_asm__ if Clang
+  compiles it, and up to 21 % fewer if GCC compiles it with
+  `-finline-limit=1000`. Without this option GCC shows no gain.
+* In a loop Clang shows no clear difference. With GCC the result depends on the
+  optimization level and on the rest of the source file: __inline_asm__ takes
+  between 31 % fewer and 2.7 times as many cycles.
+
+The reason is inlining: each function around the switch that the compiler does
+not inline costs a mispredicted return, about 35 cycles. GCC estimates the size
+of an `asm` statement from the number of its lines (see the
+[@https://gcc.gnu.org/onlinedocs/gcc/Size-of-an-asm.html GCC manual]) and
+therefore often does not inline the functions that contain the switch. Option
+`-finline-limit=1000` lets GCC inline them. With this option the loops take a few
+cycles per value more than with fcontext_t. The option applies to the whole
+translation unit and makes the code larger.
+
+[tip Measure your application with both implementations before you choose
+__inline_asm__ for its speed.]
+
+
+[heading Behaviour]
+
+Coroutines behave as with fcontext_t: exceptions are transferred to the caller,
+the stack of an unfinished coroutine is unwound when the coroutine is destroyed,
+and on x86 each coroutine keeps its own rounding mode. Two things are different:
+
+* On x86 the switch does not restore the floating-point exception flags
+  (`std::fetestexcept()`). As after a function call, a flag that was raised in the
+  coroutine is still set when the caller continues. fcontext_t restores the flags
+  held in MXCSR.
+* The code becomes larger, because each place that switches contains a copy of
+  the switch.
+
+
+[heading Requirements]
+
+* GCC 10 or newer or Clang 12 or newer. MSVC is not supported. The documentation
+  of __boost_context__ lists the
+  [@boost:/libs/context/doc/html/context/architectures/inline_asm_b2.html supported targets],
+  some of which need a newer compiler or additional options. On other targets
+  the compilation stops with an error.
+* Shadow stacks are not supported, see the compiler options below.
+* [link segmented ['Segmented stacks]] are not supported, they need
+  __ucontext__. Neither b2 nor the compiler rejects the combination, but the
+  program can crash.
+* [link coroutine2.stack.sanitizers Sanitizers] need __ucontext__, too.
+* With GCC on x86 a function whose `target` attribute enables additional
+  registers, for example `__attribute__((target("avx512f")))`, must not switch to
+  a coroutine itself; see the
+  [@boost:/libs/context/doc/html/context/requirements.html requirements] of
+  __boost_context__.
+
+
+[heading Compiling]
+
+Macro `BOOST_USE_INLINE_ASM` selects the implementation. It has to be defined
+for __boost_context__ and for every translation unit that uses coroutines.
+
+[warning If the macro is defined for the application but not for the
+__boost_context__ binary, for example because the binary belongs to a Linux
+distribution, the program can be linked but crashes at the first context switch.
+In the opposite case the linker reports `jump_fcontext()` and `ontop_fcontext()`
+as undefined. The file name of the library does not tell the implementations
+apart.]
+
+[*b2:] property `context-impl=inline-asm` defines the macro for __boost_context__
+and for every target that is built with the property.
+
+[pre
+b2 toolset=gcc context-impl=inline-asm --with-context
+]
+
+A project outside of the Boost tree requests the property in its `Jamroot`:
+
+[pre
+use-project /boost : /path/to/boost ;
+exe app : app.cpp /boost/coroutine2//boost_coroutine2 : <context-impl>inline-asm ;
+]
+
+[*CMake:] variable `BOOST_CONTEXT_IMPLEMENTATION` selects the implementation if
+Boost is built as a part of the project. Target `Boost::coroutine2` passes the
+macro on to the application.
+
+[pre
+cmake -S . -B build -DBOOST_CONTEXT_IMPLEMENTATION=inline-asm
+]
+
+The CMake package files of a Boost that was built with b2 do not contain the
+macro. In that case the application has to define it itself, for example with
+`target_compile_definitions()`.
+
+[*Other build systems] have to define the macro on the command line of the
+compiler:
+
+[pre
+g++ -DBOOST_USE_INLINE_ASM app.cpp -lboost_context
+]
+
+[table Compiler options for the inline-asm implementation
+    [[Option] [Usage]]
+    [
+        [`-fcf-protection=branch`]
+        [x86 and riscv64: required for __boost_context__ and for the application
+        if the compiler enables shadow stacks by default, as GCC does on Ubuntu
+        (x86_64). The switch does not maintain the shadow stack, so
+        `-fcf-protection=full` and `-fcf-protection=return` are rejected at
+        compile time. `-fcf-protection=none` works, too.]
+    ]
+    [
+        [`-finline-limit=1000`]
+        [GCC, recommended for code that switches frequently: lets GCC inline the
+        functions that contain the switch, see Benefits.]
+    ]
+    [
+        [`-DBOOST_USE_TSX`, `-DBOOST_CONTEXT_TLS_STACK_PROTECTOR`]
+        [optional: these macros of __boost_context__ change the switch and have
+        to be defined in all translation units that use coroutines or in none.
+        See [@boost:/libs/context/doc/html/context/architectures/tsx.html Intel TSX]
+        and [@boost:/libs/context/doc/html/context/stack/stack_protect.html stack
+        protection].]
+    ]
+]
+
+With b2 the options are given as `cxxflags=-fcf-protection=branch`, with CMake as
+`-DCMAKE_CXX_FLAGS=-fcf-protection=branch`.
+
+[endsect]
