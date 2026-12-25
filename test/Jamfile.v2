@@ -55,7 +55,7 @@ rule header-tests ( )
                         protected_fixedsize_stack segmented_stack
     {
         result += [ compile test_header.cpp :
-            <define>BOOST_COROUTINES2_TEST_HEADER=$(header) :
+            <define>TEST_$(header) :
             test_header_$(header) ] ;
     }
     return $(result) ;

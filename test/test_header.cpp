@@ -5,11 +5,23 @@
 //          http://www.boost.org/LICENSE_1_0.txt)
 
 // compiled once for each public header, see Jamfile.v2
+// (the names are not computed by a macro, b2 has to find the dependencies)
 
-#define STRINGIZE_( x) #x
-#define STRINGIZE( x) STRINGIZE_( x)
-
-#include STRINGIZE( boost/coroutine2/BOOST_COROUTINES2_TEST_HEADER.hpp)
+#if defined(TEST_all)
+#include <boost/coroutine2/all.hpp>
+#elif defined(TEST_coroutine)
+#include <boost/coroutine2/coroutine.hpp>
+#elif defined(TEST_fixedsize_stack)
+#include <boost/coroutine2/fixedsize_stack.hpp>
+#elif defined(TEST_pooled_fixedsize_stack)
+#include <boost/coroutine2/pooled_fixedsize_stack.hpp>
+#elif defined(TEST_protected_fixedsize_stack)
+#include <boost/coroutine2/protected_fixedsize_stack.hpp>
+#elif defined(TEST_segmented_stack)
+#include <boost/coroutine2/segmented_stack.hpp>
+#else
+#error "header not specified"
+#endif
 
 int main() {
     return 0;
