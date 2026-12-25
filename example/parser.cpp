@@ -6,10 +6,13 @@
 
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <functional>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
+#include <string>
 
 #include <boost/coroutine2/all.hpp>
 
