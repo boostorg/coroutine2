@@ -1141,7 +1141,9 @@ void test_chaining()
     while ( * child) {
         ( * child)();
     }
-    BOOST_CHECK_EQUAL( 7, vec.size() );
+    delete child;
+    child = nullptr;
+    BOOST_CHECK_EQUAL( ( std::size_t)7, vec.size() );
     BOOST_CHECK_EQUAL( 1, vec[0]);
     BOOST_CHECK_EQUAL( 2, vec[1]);
     BOOST_CHECK_EQUAL( 2, vec[2]);
