@@ -9,6 +9,7 @@
 
 #include <iterator>
 #include <type_traits>
+#include <utility>
 
 #include <boost/assert.hpp>
 #include <boost/config.hpp>
@@ -55,7 +56,10 @@ public:
     pull_coroutine( pull_coroutine &&) noexcept;
 
     pull_coroutine & operator=( pull_coroutine && other) noexcept {
-        std::swap( cb_, other.cb_);
+        if ( this != & other) {
+            pull_coroutine tmp{ std::move( other) };
+            std::swap( cb_, tmp.cb_);
+        }
         return * this;
     }
 
@@ -166,7 +170,10 @@ public:
     pull_coroutine( pull_coroutine &&) noexcept;
 
     pull_coroutine & operator=( pull_coroutine && other) noexcept {
-        std::swap( cb_, other.cb_);
+        if ( this != & other) {
+            pull_coroutine tmp{ std::move( other) };
+            std::swap( cb_, tmp.cb_);
+        }
         return * this;
     }
 
@@ -275,7 +282,10 @@ public:
     pull_coroutine( pull_coroutine &&) noexcept;
 
     pull_coroutine & operator=( pull_coroutine && other) noexcept {
-        std::swap( cb_, other.cb_);
+        if ( this != & other) {
+            pull_coroutine tmp{ std::move( other) };
+            std::swap( cb_, tmp.cb_);
+        }
         return * this;
     }
 

@@ -367,6 +367,113 @@ void test_move()
     }
 }
 
+void test_move_assign()
+{
+    // stack of the replaced coroutine is unwound, `other` becomes not-a-coroutine
+    {
+        value1 = 0;
+        coro::coroutine< int >::pull_type coro1(
+            []( coro::coroutine< int >::push_type & c) {
+                X x;
+                c( 1);
+            });
+        coro::coroutine< int >::pull_type coro2( f16);
+        coro2();
+        BOOST_CHECK_EQUAL( 7, value1);
+        coro1 = std::move( coro2);
+        BOOST_CHECK_EQUAL( 0, value1);
+        BOOST_CHECK( ! coro2);
+        BOOST_CHECK( coro1);
+        BOOST_CHECK_EQUAL( 2, coro1.get() );
+        coro1();
+        BOOST_CHECK_EQUAL( 3, coro1.get() );
+    }
+    {
+        int i = 3, j = 0;
+        coro::coroutine< int & >::pull_type coro1(
+            [&i]( coro::coroutine< int & >::push_type & c) {
+                X x;
+                c( i);
+            });
+        coro::coroutine< int & >::pull_type coro2(
+            [&j]( coro::coroutine< int & >::push_type & c) { c( j); });
+        BOOST_CHECK_EQUAL( 7, value1);
+        coro1 = std::move( coro2);
+        BOOST_CHECK_EQUAL( 0, value1);
+        BOOST_CHECK( ! coro2);
+        BOOST_CHECK( coro1);
+        BOOST_CHECK_EQUAL( & j, & coro1.get() );
+    }
+    {
+        coro::coroutine< void >::pull_type coro1(
+            []( coro::coroutine< void >::push_type & c) {
+                X x;
+                c();
+            });
+        coro::coroutine< void >::pull_type coro2( f1);
+        BOOST_CHECK_EQUAL( 7, value1);
+        coro1 = std::move( coro2);
+        BOOST_CHECK_EQUAL( 0, value1);
+        BOOST_CHECK( ! coro2);
+        BOOST_CHECK( coro1);
+    }
+    {
+        int sum = 0;
+        auto fn = [&sum]( coro::coroutine< int >::pull_type & c) {
+            X x;
+            for ( int i : c)
+            { sum += i; }
+        };
+        coro::coroutine< int >::push_type coro1( fn), coro2( fn);
+        coro1( 1);
+        BOOST_CHECK_EQUAL( 7, value1);
+        coro1 = std::move( coro2);
+        BOOST_CHECK_EQUAL( 0, value1);
+        BOOST_CHECK( ! coro2);
+        BOOST_CHECK( coro1);
+        coro1( 2);
+        BOOST_CHECK_EQUAL( 3, sum);
+    }
+    {
+        int i = 3;
+        auto fn = []( coro::coroutine< int & >::pull_type & c) {
+            X x;
+            while ( c)
+            { ++c.get(); c(); }
+        };
+        coro::coroutine< int & >::push_type coro1( fn), coro2( fn);
+        coro1( i);
+        BOOST_CHECK_EQUAL( 7, value1);
+        coro1 = std::move( coro2);
+        BOOST_CHECK_EQUAL( 0, value1);
+        BOOST_CHECK( ! coro2);
+        BOOST_CHECK( coro1);
+        coro1( i);
+        BOOST_CHECK_EQUAL( 5, i);
+    }
+    {
+        coro::coroutine< void >::push_type coro1( f12), coro2( f12);
+        coro1();
+        BOOST_CHECK_EQUAL( 7, value1);
+        coro1 = std::move( coro2);
+        BOOST_CHECK_EQUAL( 0, value1);
+        BOOST_CHECK( ! coro2);
+        BOOST_CHECK( coro1);
+    }
+
+    // swap and self-move
+    {
+        coro::coroutine< int >::pull_type coro1( f4), coro2( f16);
+        std::swap( coro1, coro2);
+        BOOST_CHECK_EQUAL( 1, coro1.get() );
+        BOOST_CHECK_EQUAL( 3, coro2.get() );
+        coro::coroutine< int >::pull_type & ref = coro1;
+        coro1 = std::move( ref);
+        BOOST_CHECK( coro1);
+        BOOST_CHECK_EQUAL( 1, coro1.get() );
+    }
+}
+
 void test_complete()
 {
     value1 = 0;
@@ -842,6 +949,7 @@ boost::unit_test::test_suite * init_unit_test_suite( int, char* [])
         BOOST_TEST_SUITE("Boost.Coroutine2: coroutine test suite");
 
     test->add( BOOST_TEST_CASE( & test_move) );
+    test->add( BOOST_TEST_CASE( & test_move_assign) );
     test->add( BOOST_TEST_CASE( & test_complete) );
     test->add( BOOST_TEST_CASE( & test_bind) );
     test->add( BOOST_TEST_CASE( & test_jump) );
