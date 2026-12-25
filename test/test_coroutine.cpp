@@ -931,6 +931,31 @@ void test_input_iterator()
             ++counter;
         }
     }
+    {
+        // algorithms might store a copy of the value
+        typedef coro::coroutine< int const& >::pull_type::iterator  iterator;
+        static_assert( std::is_same< int, std::iterator_traits< iterator >::value_type >::value, "");
+        static_assert( std::is_same< int const&, std::iterator_traits< iterator >::reference >::value, "");
+        static_assert( std::is_same< int const*, std::iterator_traits< iterator >::pointer >::value, "");
+
+        std::vector< int > const in{ 1, 1, 2, 2, 3 };
+        coro::coroutine< int const& >::pull_type coro(
+            [&in]( coro::coroutine< int const& >::push_type & c) {
+                for ( int const& i : in)
+                { c( i); }
+            });
+        std::vector< int > out;
+        std::unique_copy( std::begin( coro), std::end( coro), std::back_inserter( out) );
+        BOOST_CHECK_EQUAL( ( std::size_t)3, out.size() );
+        BOOST_CHECK_EQUAL( ( int)1, out[0] );
+        BOOST_CHECK_EQUAL( ( int)2, out[1] );
+        BOOST_CHECK_EQUAL( ( int)3, out[2] );
+    }
+
+#if defined(__cpp_lib_concepts)
+    static_assert( std::input_iterator< coro::coroutine< int >::pull_type::iterator >, "");
+    static_assert( std::input_iterator< coro::coroutine< int const& >::pull_type::iterator >, "");
+#endif
 }
 
 void test_output_iterator()

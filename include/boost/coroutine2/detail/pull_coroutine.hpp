@@ -7,7 +7,9 @@
 #ifndef BOOST_COROUTINES2_DETAIL_PULL_COROUTINE_HPP
 #define BOOST_COROUTINES2_DETAIL_PULL_COROUTINE_HPP
 
+#include <cstddef>
 #include <iterator>
+#include <memory>
 #include <type_traits>
 #include <utility>
 
@@ -98,10 +100,10 @@ public:
 
     public:
         typedef std::input_iterator_tag iterator_category;
-        typedef typename std::remove_reference< T >::type value_type;
+        typedef typename std::remove_cv< T >::type value_type;
         typedef std::ptrdiff_t difference_type;
-        typedef value_type * pointer;
-        typedef value_type & reference;
+        typedef T * pointer;
+        typedef T & reference;
 
         typedef pointer   pointer_t;
         typedef reference reference_t;
@@ -218,10 +220,10 @@ public:
 
     public:
         typedef std::input_iterator_tag iterator_category;
-        typedef typename std::remove_reference< T >::type value_type;
+        typedef typename std::remove_cv< T >::type value_type;
         typedef std::ptrdiff_t difference_type;
-        typedef value_type * pointer;
-        typedef value_type & reference;
+        typedef T * pointer;
+        typedef T & reference;
 
         typedef pointer   pointer_t;
         typedef reference reference_t;
