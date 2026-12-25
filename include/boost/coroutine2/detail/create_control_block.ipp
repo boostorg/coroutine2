@@ -8,7 +8,7 @@
 #define BOOST_COROUTINES2_DETAIL_CREATE_CONTROLBLOCK_IPP
 
 #include <cstddef>
-#include <memory>
+#include <cstdint>
 #include <utility>
 
 #include <boost/assert.hpp>
@@ -31,21 +31,13 @@ template< typename ControlBlock, typename StackAllocator, typename Fn >
 ControlBlock * create_control_block( StackAllocator && salloc, Fn && fn) {
     auto sctx = salloc.allocate();
     // reserve space for control structure
-#if defined(BOOST_NO_CXX11_CONSTEXPR) || defined(BOOST_NO_CXX11_STD_ALIGN)
-    void * sp = static_cast< char * >( sctx.sp) - sizeof( ControlBlock);
-    const std::size_t size = sctx.size - sizeof( ControlBlock);
-#else
-    constexpr std::size_t func_alignment = 64; // alignof( ControlBlock);
-    constexpr std::size_t func_size = sizeof( ControlBlock);
-    // reserve space on stack
-    void * sp = static_cast< char * >( sctx.sp) - func_size - func_alignment;
-    // align sp pointer
-    std::size_t space = func_size + func_alignment;
-    sp = std::align( func_alignment, func_size, sp, space);
-    BOOST_ASSERT( nullptr != sp);
+    // aligned to a cacheline or, if `T` is over-aligned, to the alignment of `T`
+    const std::size_t alignment = 64 < alignof( ControlBlock) ? alignof( ControlBlock) : 64;
+    void * sp = reinterpret_cast< void * >(
+            ( reinterpret_cast< std::uintptr_t >( sctx.sp) - sizeof( ControlBlock) )
+            & ~ static_cast< std::uintptr_t >( alignment - 1) );
     // calculate remaining size
     const std::size_t size = sctx.size - ( static_cast< char * >( sctx.sp) - static_cast< char * >( sp) );
-#endif
     // placment new for control structure on coroutine stack
     return new ( sp) ControlBlock{ context::preallocated( sp, size, sctx),
                                    std::forward< StackAllocator >( salloc), std::forward< Fn >( fn) };

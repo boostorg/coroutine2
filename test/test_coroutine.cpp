@@ -5,6 +5,8 @@
 //          http://www.boost.org/LICENSE_1_0.txt)
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <iostream>
 #include <sstream>
@@ -142,6 +144,28 @@ public:
 };
 
 int throwing_copy::count = 0;
+
+// counts its objects at addresses that do not satisfy the alignment
+// (128 is the maximum supported by GCC 5)
+struct alignas( 128) overaligned
+{
+    static int  misaligned;
+
+    overaligned()
+    { check(); }
+
+    overaligned( overaligned const&)
+    { check(); }
+
+    void check()
+    {
+        // `volatile`: compiler must not take the alignment for granted
+        void * volatile p = this;
+        if ( 0 != reinterpret_cast< std::uintptr_t >( p) % 128) ++misaligned;
+    }
+};
+
+int overaligned::misaligned = 0;
 
 // counts the stacks in use
 class counting_stack
@@ -760,6 +784,30 @@ void test_throwing_value()
     BOOST_CHECK_EQUAL( 0, throwing_copy::count);
 }
 
+void test_overaligned_value()
+{
+    typedef coro::default_stack::traits_type    traits_type;
+
+    overaligned value;
+    // the top of the stack has a different offset to the alignment in each iteration
+    for ( std::size_t i = 0; i < 4; ++i)
+    {
+        coro::default_stack salloc( traits_type::default_size() + i * 64);
+        coro::coroutine< overaligned >::pull_type source(
+            salloc,
+            [&value]( coro::coroutine< overaligned >::push_type & c)
+            { c( value); });
+        BOOST_CHECK( source);
+        coro::coroutine< overaligned >::push_type sink(
+            salloc,
+            []( coro::coroutine< overaligned >::pull_type & c)
+            { c(); });
+        sink( value);
+        BOOST_CHECK( sink);
+    }
+    BOOST_CHECK_EQUAL( 0, overaligned::misaligned);
+}
+
 template< typename Coro >
 void check_copied_fn()
 {
@@ -967,6 +1015,7 @@ boost::unit_test::test_suite * init_unit_test_suite( int, char* [])
     test->add( BOOST_TEST_CASE( & test_unwind) );
     test->add( BOOST_TEST_CASE( & test_exceptions) );
     test->add( BOOST_TEST_CASE( & test_throwing_value) );
+    test->add( BOOST_TEST_CASE( & test_overaligned_value) );
     test->add( BOOST_TEST_CASE( & test_coroutine_fn) );
     test->add( BOOST_TEST_CASE( & test_input_iterator) );
     test->add( BOOST_TEST_CASE( & test_output_iterator) );
