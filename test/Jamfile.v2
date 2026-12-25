@@ -47,6 +47,20 @@ rule native-impl ( properties * )
     return $(result) ;
 }
 
+# each public header has to compile if it is the only one that is included
+rule header-tests ( )
+{
+    local result ;
+    for local header in all coroutine fixedsize_stack pooled_fixedsize_stack
+                        protected_fixedsize_stack segmented_stack
+    {
+        result += [ compile test_header.cpp :
+            <define>BOOST_COROUTINES2_TEST_HEADER=$(header) :
+            test_header_$(header) ] ;
+    }
+    return $(result) ;
+}
+
 test-suite minimal :
 [ run test_coroutine.cpp :
     : :
@@ -78,7 +92,9 @@ test-suite minimal :
                cxx11_rvalue_references
                cxx11_template_aliases
                cxx11_variadic_templates ]
-    : test_coroutine_native ] ;
+    : test_coroutine_native ]
+
+[ header-tests ] ;
 
 test-suite full :
     minimal ;
