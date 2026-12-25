@@ -35,12 +35,6 @@ pull_coroutine< T >::pull_coroutine( control_block * cb) noexcept :
 }
 
 template< typename T >
-bool
-pull_coroutine< T >::has_result_() const noexcept {
-    return nullptr != cb_->other->t;
-}
-
-template< typename T >
 template< typename Fn,
           typename
 >
@@ -101,12 +95,6 @@ pull_coroutine< T >::get() noexcept {
 template< typename T >
 pull_coroutine< T & >::pull_coroutine( control_block * cb) noexcept :
     cb_{ cb } {
-}
-
-template< typename T >
-bool
-pull_coroutine< T & >::has_result_() const noexcept {
-    return nullptr != cb_->other->t;
 }
 
 template< typename T >

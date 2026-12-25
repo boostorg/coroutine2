@@ -25,6 +25,12 @@
 
 namespace coro = boost::coroutines2;
 
+// instantiate all members, also those that are not used in this file
+template class boost::coroutines2::detail::pull_coroutine< int >;
+template class boost::coroutines2::detail::pull_coroutine< int & >;
+template class boost::coroutines2::detail::push_coroutine< int >;
+template class boost::coroutines2::detail::push_coroutine< int & >;
+
 int value1 = 0;
 std::string value2 = "";
 bool value3 = false;

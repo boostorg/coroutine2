@@ -39,8 +39,6 @@ private:
 
     explicit pull_coroutine( control_block *) noexcept;
 
-    bool has_result_() const noexcept;
-
 public:
     template< typename Fn,
               typename = detail::disable_overload< pull_coroutine, Fn >
@@ -158,8 +156,6 @@ private:
     control_block   *   cb_;
 
     explicit pull_coroutine( control_block *) noexcept;
-
-    bool has_result_() const noexcept;
 
 public:
     template< typename Fn,
