@@ -11,6 +11,8 @@
 #include <exception>
 #include <memory>
 #include <tuple>
+#include <type_traits>
+#include <utility>
 
 #include <boost/assert.hpp>
 #include <boost/config.hpp>
@@ -19,7 +21,6 @@
 #include <boost/context/fiber.hpp>
 
 #include <boost/coroutine2/detail/config.hpp>
-#include <boost/coroutine2/detail/wrap.hpp>
 
 #ifdef BOOST_HAS_ABI_HEADERS
 #  include BOOST_ABI_PREFIX
@@ -45,47 +46,18 @@ template< typename T >
 template< typename StackAllocator, typename Fn >
 pull_coroutine< T >::control_block::control_block( context::preallocated palloc, StackAllocator && salloc,
                                                    Fn && fn) :
-#if defined(BOOST_NO_CXX14_GENERIC_LAMBDAS)
     c{ std::allocator_arg, palloc, std::forward< StackAllocator >( salloc),
-       wrap( [this](typename std::decay< Fn >::type & fn_,boost::context::fiber && c) mutable {
-               // create synthesized push_coroutine< T >
-               typename push_coroutine< T >::control_block synthesized_cb{ this, c };
-               push_coroutine< T > synthesized{ & synthesized_cb };
-               other = & synthesized_cb;
-               if ( state_t::none == ( state & state_t::destroy) ) {
-                   try {
-                       auto fn = std::move( fn_);
-                       // call coroutine-fn with synthesized push_coroutine as argument
-                       fn( synthesized);
-                   } catch ( boost::context::detail::forced_unwind const&) {
-                       throw;
-#if defined( BOOST_CONTEXT_HAS_CXXABI_H )
-                   } catch ( abi::__forced_unwind const&) {
-                       throw;
-#endif
-                   } catch (...) {
-                       // store other exceptions in exception-pointer
-                       except = std::current_exception();
-                   }
-               }
-               // set termination flags
-               state |= state_t::complete;
-               // jump back
-               return std::move( other->c).resume();
-            },
-            std::forward< Fn >( fn) ) },
-#else
-    c{ std::allocator_arg, palloc, std::forward< StackAllocator >( salloc),
-       [this,fn_=std::forward< Fn >( fn)](boost::context::fiber && c) mutable {
+       [this,& fn](boost::context::fiber && c) {
           // create synthesized push_coroutine< T >
           typename push_coroutine< T >::control_block synthesized_cb{ this, c };
           push_coroutine< T > synthesized{ & synthesized_cb };
           other = & synthesized_cb;
           if ( state_t::none == ( state & state_t::destroy) ) {
               try {
-                  auto fn = std::move( fn_);
+                  // the ctor has not returned yet: copy or move `fn` to this stack
+                  typename std::decay< Fn >::type fn_( std::forward< Fn >( fn) );
                   // call coroutine-fn with synthesized push_coroutine as argument
-                  fn( synthesized);
+                  fn_( synthesized);
               } catch ( boost::context::detail::forced_unwind const&) {
                   throw;
 #if defined( BOOST_CONTEXT_HAS_CXXABI_H )
@@ -102,7 +74,6 @@ pull_coroutine< T >::control_block::control_block( context::preallocated palloc,
           // jump back
           return std::move( other->c).resume();
        } },
-#endif
     other{ nullptr },
     state{ state_t::unwind },
     except{},
@@ -205,47 +176,18 @@ template< typename T >
 template< typename StackAllocator, typename Fn >
 pull_coroutine< T & >::control_block::control_block( context::preallocated palloc, StackAllocator && salloc,
                                                      Fn && fn) :
-#if defined(BOOST_NO_CXX14_GENERIC_LAMBDAS)
     c{ std::allocator_arg, palloc, std::forward< StackAllocator >( salloc),
-       wrap( [this](typename std::decay< Fn >::type & fn_,boost::context::fiber && c) mutable {
-               // create synthesized push_coroutine< T & >
-               typename push_coroutine< T & >::control_block synthesized_cb{ this, c };
-               push_coroutine< T & > synthesized{ & synthesized_cb };
-               other = & synthesized_cb;
-               if ( state_t::none == ( state & state_t::destroy) ) {
-                   try {
-                       auto fn = std::move( fn_);
-                       // call coroutine-fn with synthesized push_coroutine as argument
-                       fn( synthesized);
-                   } catch ( boost::context::detail::forced_unwind const&) {
-                       throw;
-#if defined( BOOST_CONTEXT_HAS_CXXABI_H )
-                   } catch ( abi::__forced_unwind const&) {
-                       throw;
-#endif
-                   } catch (...) {
-                       // store other exceptions in exception-pointer
-                       except = std::current_exception();
-                   }
-               }
-               // set termination flags
-               state |= state_t::complete;
-               // jump back
-               return std::move( other->c).resume();
-            },
-            std::forward< Fn >( fn) ) },
-#else
-    c{ std::allocator_arg, palloc, std::forward< StackAllocator >( salloc),
-       [this,fn_=std::forward< Fn >( fn)](boost::context::fiber && c) mutable {
+       [this,& fn](boost::context::fiber && c) {
           // create synthesized push_coroutine< T & >
           typename push_coroutine< T & >::control_block synthesized_cb{ this, c };
           push_coroutine< T & > synthesized{ & synthesized_cb };
           other = & synthesized_cb;
           if ( state_t::none == ( state & state_t::destroy) ) {
               try {
-                  auto fn = std::move( fn_);
+                  // the ctor has not returned yet: copy or move `fn` to this stack
+                  typename std::decay< Fn >::type fn_( std::forward< Fn >( fn) );
                   // call coroutine-fn with synthesized push_coroutine as argument
-                  fn( synthesized);
+                  fn_( synthesized);
               } catch ( boost::context::detail::forced_unwind const&) {
                   throw;
 #if defined( BOOST_CONTEXT_HAS_CXXABI_H )
@@ -262,7 +204,6 @@ pull_coroutine< T & >::control_block::control_block( context::preallocated pallo
           // jump back
           return std::move( other->c).resume();
        } },
-#endif
     other{ nullptr },
     state{ state_t::unwind },
     except{},
@@ -337,47 +278,18 @@ pull_coroutine< void >::control_block::destroy( control_block * cb) noexcept {
 template< typename StackAllocator, typename Fn >
 pull_coroutine< void >::control_block::control_block( context::preallocated palloc, StackAllocator && salloc,
                                                       Fn && fn) :
-#if defined(BOOST_NO_CXX14_GENERIC_LAMBDAS)
     c{ std::allocator_arg, palloc, std::forward< StackAllocator >( salloc),
-       wrap( [this](typename std::decay< Fn >::type & fn_,boost::context::fiber && c) mutable {
-               // create synthesized push_coroutine< void >
-               typename push_coroutine< void >::control_block synthesized_cb{ this, c };
-               push_coroutine< void > synthesized{ & synthesized_cb };
-               other = & synthesized_cb;
-               if ( state_t::none == ( state & state_t::destroy) ) {
-                   try {
-                       auto fn = std::move( fn_);
-                       // call coroutine-fn with synthesized push_coroutine as argument
-                       fn( synthesized);
-                   } catch ( boost::context::detail::forced_unwind const&) {
-                       throw;
-#if defined( BOOST_CONTEXT_HAS_CXXABI_H )
-                   } catch ( abi::__forced_unwind const&) {
-                       throw;
-#endif
-                   } catch (...) {
-                       // store other exceptions in exception-pointer
-                       except = std::current_exception();
-                   }
-               }
-               // set termination flags
-               state |= state_t::complete;
-               // jump back
-               return std::move( other->c).resume();
-            },
-            std::forward< Fn >( fn) ) },
-#else
-    c{ std::allocator_arg, palloc, std::forward< StackAllocator >( salloc),
-       [this,fn_=std::forward< Fn >( fn)]( boost::context::fiber && c) mutable {
+       [this,& fn]( boost::context::fiber && c) {
           // create synthesized push_coroutine< void >
           typename push_coroutine< void >::control_block synthesized_cb{ this, c };
           push_coroutine< void > synthesized{ & synthesized_cb };
           other = & synthesized_cb;
           if ( state_t::none == ( state & state_t::destroy) ) {
               try {
-                  auto fn = std::move( fn_);
+                  // the ctor has not returned yet: copy or move `fn` to this stack
+                  typename std::decay< Fn >::type fn_( std::forward< Fn >( fn) );
                   // call coroutine-fn with synthesized push_coroutine as argument
-                  fn( synthesized);
+                  fn_( synthesized);
               } catch ( boost::context::detail::forced_unwind const&) {
                   throw;
 #if defined( BOOST_CONTEXT_HAS_CXXABI_H )
@@ -394,7 +306,6 @@ pull_coroutine< void >::control_block::control_block( context::preallocated pall
           // jump back to ctx
           return std::move( other->c).resume();
        } },
-#endif
     other{ nullptr },
     state{ state_t::unwind },
     except{} {

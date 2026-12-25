@@ -143,6 +143,66 @@ public:
 
 int throwing_copy::count = 0;
 
+// counts the stacks in use
+class counting_stack
+{
+private:
+    coro::default_stack     salloc_;
+
+public:
+    static int  count;
+
+    boost::context::stack_context allocate()
+    {
+        boost::context::stack_context sctx = salloc_.allocate();
+        ++count;
+        return sctx;
+    }
+
+    void deallocate( boost::context::stack_context & sctx)
+    {
+        --count;
+        salloc_.deallocate( sctx);
+    }
+};
+
+int counting_stack::count = 0;
+
+// coroutine-function that can be copied and moved
+class stateful_fn
+{
+public:
+    std::string     state;
+
+    stateful_fn( std::string const& state_) :
+        state( state_)
+    {}
+
+    template< typename Coro >
+    void operator()( Coro &)
+    { value2 = state; }
+};
+
+// coroutine-function, copying it throws if the countdown reaches zero
+class throwing_fn
+{
+private:
+    int     *   countdown_;
+
+public:
+    throwing_fn( int * countdown) :
+        countdown_( countdown)
+    {}
+
+    throwing_fn( throwing_fn const& other) :
+        countdown_( other.countdown_)
+    { if ( 0 == --( * countdown_) ) throw my_exception(); }
+
+    template< typename Coro >
+    void operator()( Coro &)
+    {}
+};
+
 void f1( coro::coroutine< void >::push_type & c)
 {
     while ( c)
@@ -593,6 +653,58 @@ void test_throwing_value()
     BOOST_CHECK_EQUAL( 0, throwing_copy::count);
 }
 
+template< typename Coro >
+void check_copied_fn()
+{
+    value2 = "";
+    stateful_fn fn( "abc");
+    Coro coro( fn);
+    // `fn` was passed as lvalue
+    BOOST_CHECK_EQUAL( std::string("abc"), fn.state);
+}
+
+template< typename Coro >
+void check_throwing_fn()
+{
+    {
+        int countdown = 1;
+        throwing_fn fn( & countdown);
+        BOOST_CHECK_THROW( Coro( counting_stack(), fn), my_exception);
+        BOOST_CHECK_EQUAL( 0, counting_stack::count);
+    }
+    // `fn` might be copied more than once
+    for ( int i = 2; i < 6; ++i)
+    {
+        int countdown = i;
+        throwing_fn fn( & countdown);
+        try
+        { Coro coro( counting_stack(), fn); }
+        catch ( my_exception const&)
+        {}
+        BOOST_CHECK_EQUAL( 0, counting_stack::count);
+    }
+}
+
+void test_coroutine_fn()
+{
+    check_copied_fn< coro::coroutine< int >::pull_type >();
+    BOOST_CHECK_EQUAL( std::string("abc"), value2);
+    check_copied_fn< coro::coroutine< int & >::pull_type >();
+    BOOST_CHECK_EQUAL( std::string("abc"), value2);
+    check_copied_fn< coro::coroutine< void >::pull_type >();
+    BOOST_CHECK_EQUAL( std::string("abc"), value2);
+    check_copied_fn< coro::coroutine< int >::push_type >();
+    check_copied_fn< coro::coroutine< int & >::push_type >();
+    check_copied_fn< coro::coroutine< void >::push_type >();
+
+    check_throwing_fn< coro::coroutine< int >::pull_type >();
+    check_throwing_fn< coro::coroutine< int & >::pull_type >();
+    check_throwing_fn< coro::coroutine< void >::pull_type >();
+    check_throwing_fn< coro::coroutine< int >::push_type >();
+    check_throwing_fn< coro::coroutine< int & >::push_type >();
+    check_throwing_fn< coro::coroutine< void >::push_type >();
+}
+
 void test_input_iterator()
 {
     {
@@ -747,6 +859,7 @@ boost::unit_test::test_suite * init_unit_test_suite( int, char* [])
     test->add( BOOST_TEST_CASE( & test_unwind) );
     test->add( BOOST_TEST_CASE( & test_exceptions) );
     test->add( BOOST_TEST_CASE( & test_throwing_value) );
+    test->add( BOOST_TEST_CASE( & test_coroutine_fn) );
     test->add( BOOST_TEST_CASE( & test_input_iterator) );
     test->add( BOOST_TEST_CASE( & test_output_iterator) );
     test->add( BOOST_TEST_CASE( & test_chaining) );
