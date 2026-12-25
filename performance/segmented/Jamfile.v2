@@ -16,8 +16,9 @@ import toolset ;
 project boost/coroutine2/performance/segmented_stack
     : requirements
       <library>/boost/chrono//boost_chrono
-      <library>/boost/coroutine//boost_coroutine
+      <library>/boost/context//boost_context
       <library>/boost/program_options//boost_program_options
+      <context-impl>ucontext
       <segmented-stacks>on
       <target-os>linux,<toolset>gcc,<segmented-stacks>on:<cxxflags>-fsplit-stack
       <target-os>linux,<toolset>gcc,<segmented-stacks>on:<cxxflags>-DBOOST_USE_SEGMENTED_STACKS
@@ -30,44 +31,45 @@ project boost/coroutine2/performance/segmented_stack
       <variant>release
     ;
 
-alias sources
+# not `sources`: b2 takes that for the name of a parameter if it is the first source
+alias bind_processor
    : ../bind_processor_aix.cpp
    : <target-os>aix
    ;
 
-alias sources
+alias bind_processor
    : ../bind_processor_freebsd.cpp
    : <target-os>freebsd
    ;
 
-alias sources
+alias bind_processor
    : ../bind_processor_hpux.cpp
    : <target-os>hpux
    ;
 
-alias sources
+alias bind_processor
    : ../bind_processor_linux.cpp
    : <target-os>linux
    ;
 
-alias sources
+alias bind_processor
    : ../bind_processor_solaris.cpp
    : <target-os>solaris
    ;
 
-alias sources
+alias bind_processor
    : ../bind_processor_windows.cpp
    : <target-os>windows
    ;
 
-explicit sources ;
+explicit bind_processor ;
 
 exe performance_create_segmented
-   : sources
+   : bind_processor
      performance_create_segmented.cpp
    ;
 
 exe performance_switch
-   : sources
+   : bind_processor
      performance_switch.cpp
    ;

@@ -29,39 +29,40 @@ project boost/coroutine2/performance
       <variant>release
     ;
 
-alias sources
+# not `sources`: b2 takes that for the name of a parameter if it is the first source
+alias bind_processor
    : bind_processor_aix.cpp
    : <target-os>aix
    ;
 
-alias sources
+alias bind_processor
    : bind_processor_freebsd.cpp
    : <target-os>freebsd
    ;
 
-alias sources
+alias bind_processor
    : bind_processor_hpux.cpp
    : <target-os>hpux
    ;
 
-alias sources
+alias bind_processor
    : bind_processor_linux.cpp
    : <target-os>linux
    ;
 
-alias sources
+alias bind_processor
    : bind_processor_solaris.cpp
    : <target-os>solaris
    ;
 
-alias sources
+alias bind_processor
    : bind_processor_windows.cpp
    : <target-os>windows
    ;
 
-explicit sources ;
+explicit bind_processor ;
 
 exe performance
-   : sources
+   : bind_processor
      performance.cpp
    ;
