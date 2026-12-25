@@ -156,6 +156,8 @@ pull_coroutine< T >::control_block::set( T const& t) {
     // destroy data if set
     if ( bvalid) {
         reinterpret_cast< T * >( std::addressof( storage) )->~T();
+        // copying `t` might throw
+        bvalid = false;
     }
     ::new ( static_cast< void * >( std::addressof( storage) ) ) T( t);
     bvalid = true;
@@ -167,6 +169,8 @@ pull_coroutine< T >::control_block::set( T && t) {
     // destroy data if set
     if ( bvalid) {
         reinterpret_cast< T * >( std::addressof( storage) )->~T();
+        // moving `t` might throw
+        bvalid = false;
     }
     ::new ( static_cast< void * >( std::addressof( storage) ) ) T( std::move( t) );
     bvalid = true;

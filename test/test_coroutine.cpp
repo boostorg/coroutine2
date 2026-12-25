@@ -117,6 +117,32 @@ public:
 
 struct my_exception {};
 
+// counts its objects, copying throws if requested
+class throwing_copy
+{
+public:
+    static int  count;
+    bool        do_throw;
+
+    throwing_copy( bool do_throw_) :
+        do_throw( do_throw_)
+    { ++count; }
+
+    throwing_copy( throwing_copy const& other) :
+        do_throw( other.do_throw)
+    {
+        if ( do_throw) throw my_exception();
+        ++count;
+    }
+
+    throwing_copy & operator=( throwing_copy const&) = delete;
+
+    ~throwing_copy()
+    { --count; }
+};
+
+int throwing_copy::count = 0;
+
 void f1( coro::coroutine< void >::push_type & c)
 {
     while ( c)
@@ -515,6 +541,58 @@ void test_exceptions()
     BOOST_CHECK_EQUAL( value, msg);
 }
 
+void test_throwing_value()
+{
+    // main-context pushes a value that can not be copied
+    {
+        throwing_copy good( false), bad( true);
+        int received = 0;
+        coro::coroutine< throwing_copy >::push_type coro(
+            [&received]( coro::coroutine< throwing_copy >::pull_type & c) {
+                while ( c)
+                {
+                    ++received;
+                    c();
+                }
+            });
+        coro( good);
+        BOOST_CHECK_EQUAL( 1, received);
+        BOOST_CHECK_THROW( coro( bad), my_exception);
+        BOOST_CHECK_EQUAL( 1, received);
+        BOOST_CHECK_EQUAL( 2, throwing_copy::count);
+        // coroutine-function was not resumed, coroutine is still usable
+        BOOST_CHECK( coro);
+        coro( good);
+        BOOST_CHECK_EQUAL( 2, received);
+        BOOST_CHECK_EQUAL( 3, throwing_copy::count);
+        BOOST_CHECK_THROW( coro( bad), my_exception);
+    }
+    BOOST_CHECK_EQUAL( 0, throwing_copy::count);
+
+    // coroutine-function pushes a value that can not be copied
+    {
+        throwing_copy good( false), bad( true);
+        coro::coroutine< throwing_copy >::pull_type coro(
+            [&good,&bad]( coro::coroutine< throwing_copy >::push_type & c) {
+                c( good);
+                try
+                { c( bad); }
+                catch ( my_exception const&)
+                {}
+                c( good);
+                c( bad);
+            });
+        BOOST_CHECK( coro);
+        BOOST_CHECK_EQUAL( 3, throwing_copy::count);
+        coro();
+        BOOST_CHECK( coro);
+        BOOST_CHECK_EQUAL( 3, throwing_copy::count);
+        BOOST_CHECK_THROW( coro(), my_exception);
+        BOOST_CHECK( ! coro);
+    }
+    BOOST_CHECK_EQUAL( 0, throwing_copy::count);
+}
+
 void test_input_iterator()
 {
     {
@@ -668,6 +746,7 @@ boost::unit_test::test_suite * init_unit_test_suite( int, char* [])
     test->add( BOOST_TEST_CASE( & test_tuple) );
     test->add( BOOST_TEST_CASE( & test_unwind) );
     test->add( BOOST_TEST_CASE( & test_exceptions) );
+    test->add( BOOST_TEST_CASE( & test_throwing_value) );
     test->add( BOOST_TEST_CASE( & test_input_iterator) );
     test->add( BOOST_TEST_CASE( & test_output_iterator) );
     test->add( BOOST_TEST_CASE( & test_chaining) );
