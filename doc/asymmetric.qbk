@@ -76,8 +76,8 @@ The __push_coro__ interface does not contain a ['get()]-function: you can not re
 values from another execution context with this kind of coroutine.
 
 __push_coro__ provides output iterators (__push_coro_it__) and
-__begin__/__end__ are overloaded. The increment-operation switches the context
-and transfers data.
+__begin__/__end__ are overloaded. Assigning a value to the dereferenced iterator
+switches the context and transfers data, the increment-operation does nothing.
 
         typedef boost::coroutines2::coroutine<std::string>   coro_t;
 
@@ -222,7 +222,7 @@ __pull_coro__ has values and __coro_fn__ has not terminated.
 
         coro_t::push_type sink(
             [&](coro_t::pull_type& source){
-                // access tuple {7,11}; x==7 y==1
+                // access tuple {7,11}; x==7 y==11
                 int x,y;
                 boost::tie(x,y)=source.get();
             });
@@ -260,9 +260,8 @@ exception in another execution context.]
 [heading Stack unwinding]
 Sometimes it is necessary to unwind the stack of an unfinished coroutine to
 destroy local stack variables so they can release allocated resources (RAII
-pattern). The `attributes` argument of the coroutine constructor
-indicates whether the destructor should unwind the stack (stack is unwound by
-default).
+pattern). The destructor of the coroutine unwinds the stack; so does a move
+assignment for the coroutine it replaces.
 
 Stack unwinding assumes the following preconditions:
 
@@ -317,7 +316,7 @@ After unwinding, a __coro__ is complete.
 
 
 [heading Range iterators]
-__boost_coroutine__ provides output- and input-iterators using __boost_range__.
+__boost_coroutine__ provides output- and input-iterators.
 __pull_coro__ can be used via input-iterators using __begin__ and __end__.
 
         typedef boost::coroutines2::coroutine< int > coro_t;
@@ -345,9 +344,11 @@ __begin__ of a __pull_coro__ compares equal to an iterator obtained from
 __end__ of that same __pull_coro__ instance when its __pull_coro_bool__ would
 return `false`.
 
-[note If `T` is a move-only type, then
-['coroutine<T>::pull_type::iterator] may only be dereferenced once
-before it is incremented again.]
+[note Dereferencing ['coroutine<T>::pull_type::iterator] returns a reference to
+the value, which stays in the coroutine until the iterator is incremented. The
+iterator may be dereferenced repeatedly, but if the value was moved out of the
+reference (a move-only type can not be taken over in another way), it is in its
+moved-from state afterwards.]
 
 Output-iterators can be created from __push_coro__.
 
@@ -364,7 +365,7 @@ Output-iterators can be created from __push_coro__.
         std::vector<int> v{1,1,2,3,5,8,13,21,34,55};
         std::copy(begin(v),end(v),begin(sink));
 
-['coroutine<>::push_type::iterator::operator*()] roughly
+['coroutine<>::push_type::iterator::operator=()]
 corresponds to __push_coro_op__. An iterator originally obtained from
 __begin__ of a __push_coro__ compares equal to an iterator obtained from
 __end__ of that same __push_coro__ instance when its __push_coro_bool__ would
@@ -405,7 +406,7 @@ be resumed with __push_coro_op__, __pull_coro_op__).]
 
         pull_type & operator=( pull_type && other) noexcept;
 
-        pull_coroutine & operator()();
+        pull_type & operator()();
 
         explicit operator bool() const noexcept;
 
@@ -470,7 +471,7 @@ has returned (completed), the function returns `true`. Otherwise `false`.]]
 
 [heading `pull_type<> & operator()()`]
 [variablelist
-[[Preconditions:] [`*this` is not a __not_a_coro__.]]
+[[Preconditions:] [__pull_coro_bool__ returns `true` for `*this`.]]
 [[Effects:] [Execution control is transferred to __coro_fn__ (no parameter is
 passed to the coroutine-function).]]
 [[Throws:] [Exceptions thrown inside __coro_fn__.]]
@@ -478,17 +479,19 @@ passed to the coroutine-function).]]
 
 [heading `R get() noexcept`]
 
-    R    coroutine<R,StackAllocator>::pull_type::get();
-    R&   coroutine<R&,StackAllocator>::pull_type::get();
-    void coroutine<void,StackAllocator>::pull_type::get()=delete;
+    R    coroutine<R>::pull_type::get();
+    R&   coroutine<R&>::pull_type::get();
+    void coroutine<void>::pull_type::get()=delete;
 
 [variablelist
-[[Preconditions:] [`*this` is not a __not_a_coro__.]]
+[[Preconditions:] [__pull_coro_bool__ returns `true` for `*this`.]]
 [[Returns:] [Returns data transferred from coroutine-function via
 __push_coro_op__.]]
-[[Throws:] [`invalid_result`]]
-[[Note:] [If `R` is a move-only type, you may only call `get()` once before
-the next __pull_coro_op__ call.]]
+[[Throws:] [Nothing.]]
+[[Note:] [The value is moved out of the coroutine, even if `R` can be copied. Call
+`get()` only once before the next __pull_coro_op__ call; a second call returns a
+moved-from value. Use __pull_coro_it__ to access the value repeatedly. This does
+not apply to `coroutine<R&>`, which transfers a reference.]]
 ]
 
 [heading Non-member function `begin( pull_type< R > &)`]
@@ -604,7 +607,7 @@ has returned (completed), the function returns `true`. Otherwise `false`.]]
         push_type& coroutine<void>::push_type::operator()();
 
 [variablelist
-[[Preconditions:] [operator unspecified-bool-type() returns `true` for `*this`.]]
+[[Preconditions:] [__push_coro_bool__ returns `true` for `*this`.]]
 [[Effects:] [Execution control is transferred to __coro_fn__ and the argument
 `arg` is passed to the coroutine-function.]]
 [[Throws:] [Exceptions thrown inside __coro_fn__.]]

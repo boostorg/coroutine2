@@ -42,15 +42,15 @@ undefined behaviour.]
 [important Calling `deallocate()` with a `stack_context` not set by `allocate()`
 results in undefined behaviour.]
 
-[note The stack is not required to be aligned; alignment takes place inside
-__econtext__.]
+[note The stack is not required to be aligned; alignment takes place when the
+coroutine is created.]
 
 [note Depending on the architecture `allocate()` stores an address from the
 top of the stack (growing downwards) or the bottom of the stack (growing
 upwards).]
 
 
-[section:protected_fixedsize Class ['protected_fixedsize]]
+[section:protected_fixedsize Class ['protected_fixedsize_stack]]
 
 __boost_coroutine__ provides the class __protected_fixedsize__ which models
 the __stack_allocator_concept__.
@@ -65,10 +65,10 @@ efficient to use as any other stack.]
 [note The appended `guard page` is [*not] mapped to physical memory, only
 virtual addresses are used.]
 
-        #include <boost/coroutine2/protected_fixedsize.hpp>
+        #include <boost/coroutine2/protected_fixedsize_stack.hpp>
 
-        struct protected_fixedsize {
-            protected_fixesize(std::size_t size = traits_type::default_size());
+        struct protected_fixedsize_stack {
+            protected_fixedsize_stack(std::size_t size = traits_type::default_size());
 
             stack_context allocate();
 
@@ -77,8 +77,8 @@ virtual addresses are used.]
 
 [heading `stack_context allocate()`]
 [variablelist
-[[Preconditions:] [`traits_type::minimum:size() <= size` and
-`! traits_type::is_unbounded() && ( traits_type::maximum:size() >= size)`.]]
+[[Preconditions:] [`traits_type::minimum_size() <= size` and
+`( traits_type::is_unbounded() || traits_type::maximum_size() >= size)`.]]
 [[Effects:] [Allocates memory of at least `size` bytes and stores a pointer
 to the stack and its actual size in `sctx`. Depending
 on the architecture (the stack grows downwards/upwards) the stored address is
@@ -87,8 +87,8 @@ the highest/lowest address of the stack.]]
 
 [heading `void deallocate( stack_context & sctx)`]
 [variablelist
-[[Preconditions:] [`sctx.sp` is valid, `traits_type::minimum:size() <= sctx.size` and
-`! traits_type::is_unbounded() && ( traits_type::maximum:size() >= sctx.size)`.]]
+[[Preconditions:] [`sctx.sp` is valid, `traits_type::minimum_size() <= sctx.size` and
+`( traits_type::is_unbounded() || traits_type::maximum_size() >= sctx.size)`.]]
 [[Effects:] [Deallocates the stack space.]]
 ]
 
@@ -106,7 +106,7 @@ end of each stack. The memory is managed internally by
         #include <boost/coroutine2/pooled_fixedsize_stack.hpp>
 
         struct pooled_fixedsize_stack {
-            pooled_fixedsize_stack(std::size_t size = traits_type::default_size());
+            pooled_fixedsize_stack(std::size_t stack_size = traits_type::default_size(), std::size_t next_size = 32, std::size_t max_size = 0);
 
             stack_context allocate();
 
@@ -115,8 +115,8 @@ end of each stack. The memory is managed internally by
 
 [heading `pooled_fixedsize_stack(std::size_t stack_size, std::size_t next_size, std::size_t max_size)`]
 [variablelist
-[[Preconditions:] [`! traits_type::is_unbounded() && ( traits_type::maximum:size() >= stack_size)`
-and `0 < nest_size`.]]
+[[Preconditions:] [`( traits_type::is_unbounded() || traits_type::maximum_size() >= stack_size)`
+and `0 < next_size`.]]
 [[Effects:] [Allocates memory of at least `stack_size` bytes and stores a pointer to
 the stack and its actual size in `sctx`. Depending on the architecture (the
 stack grows downwards/upwards) the stored address is the highest/lowest
@@ -128,8 +128,8 @@ allocated for stacks - a value of zero means no upper limit.]]
 
 [heading `stack_context allocate()`]
 [variablelist
-[[Preconditions:] [`! traits_type::is_unbounded() && ( traits_type::maximum:size() >= size)`.]]
-[[Effects:] [Allocates memory of at least `size` bytes and stores a pointer to
+[[Preconditions:] [`( traits_type::is_unbounded() || traits_type::maximum_size() >= stack_size)`.]]
+[[Effects:] [Allocates memory of at least `stack_size` bytes and stores a pointer to
 the stack and its actual size in `sctx`. Depending on the architecture (the
 stack grows downwards/upwards) the stored address is the highest/lowest
 address of the stack.]]
@@ -138,7 +138,7 @@ address of the stack.]]
 [heading `void deallocate( stack_context & sctx)`]
 [variablelist
 [[Preconditions:] [`sctx.sp` is valid,
-`! traits_type::is_unbounded() && ( traits_type::maximum:size() >= sctx.size)`.]]
+`( traits_type::is_unbounded() || traits_type::maximum_size() >= sctx.size)`.]]
 [[Effects:] [Deallocates the stack space.]]
 ]
 
@@ -153,7 +153,7 @@ In contrast to __protected_fixedsize__ it does not append a guard page at the
 end of each stack. The memory is simply managed by `std::malloc()` and
 `std::free()`.
 
-        #include <boost/context/fixedsize_stack.hpp>
+        #include <boost/coroutine2/fixedsize_stack.hpp>
 
         struct fixedsize_stack {
             fixedsize_stack(std::size_t size = traits_type::default_size());
@@ -165,8 +165,8 @@ end of each stack. The memory is simply managed by `std::malloc()` and
 
 [heading `stack_context allocate()`]
 [variablelist
-[[Preconditions:] [`traits_type::minimum:size() <= size` and
-`! traits_type::is_unbounded() && ( traits_type::maximum:size() >= size)`.]]
+[[Preconditions:] [`traits_type::minimum_size() <= size` and
+`( traits_type::is_unbounded() || traits_type::maximum_size() >= size)`.]]
 [[Effects:] [Allocates memory of at least `size` bytes and stores a pointer to
 the stack and its actual size in `sctx`. Depending on the architecture (the
 stack grows downwards/upwards) the stored address is the highest/lowest
@@ -175,8 +175,8 @@ address of the stack.]]
 
 [heading `void deallocate( stack_context & sctx)`]
 [variablelist
-[[Preconditions:] [`sctx.sp` is valid, `traits_type::minimum:size() <= sctx.size` and
-`! traits_type::is_unbounded() && ( traits_type::maximum:size() >= sctx.size)`.]]
+[[Preconditions:] [`sctx.sp` is valid, `traits_type::minimum_size() <= sctx.size` and
+`( traits_type::is_unbounded() || traits_type::maximum_size() >= sctx.size)`.]]
 [[Effects:] [Deallocates the stack space.]]
 ]
 
@@ -213,8 +213,8 @@ command line.]
 
 [heading `stack_context allocate()`]
 [variablelist
-[[Preconditions:] [`traits_type::minimum:size() <= size` and
-`! traits_type::is_unbounded() && ( traits_type::maximum:size() >= size)`.]]
+[[Preconditions:] [`traits_type::minimum_size() <= size` and
+`( traits_type::is_unbounded() || traits_type::maximum_size() >= size)`.]]
 [[Effects:] [Allocates memory of at least `size` bytes and stores a pointer to
 the stack and its actual size in `sctx`. Depending on the architecture (the
 stack grows downwards/upwards) the stored address is the highest/lowest
@@ -223,8 +223,8 @@ address of the stack.]]
 
 [heading `void deallocate( stack_context & sctx)`]
 [variablelist
-[[Preconditions:] [`sctx.sp` is valid, `traits_type::minimum:size() <= sctx.size` and
-`! traits_type::is_unbounded() && ( traits_type::maximum:size() >= sctx.size)`.]]
+[[Preconditions:] [`sctx.sp` is valid, `traits_type::minimum_size() <= sctx.size` and
+`( traits_type::is_unbounded() || traits_type::maximum_size() >= sctx.size)`.]]
 [[Effects:] [Deallocates the stack space.]]
 ]
 
@@ -269,9 +269,7 @@ a stack.]]
 
 [heading `static std::size_t default_size()`]
 [variablelist
-[[Returns:] [Returns a default stack size, which may be platform specific.
-If the stack is unbounded then the present implementation returns the maximum of
-`64 kB` and `minimum_size()`.]]
+[[Returns:] [Returns the default stack size, `128 kB` (`128 * 1024` bytes).]]
 [[Throws:] [Nothing.]]
 ]
 
