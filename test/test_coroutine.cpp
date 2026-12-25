@@ -9,10 +9,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <iostream>
+#include <iterator>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
 #include <boost/assert.hpp>
@@ -166,6 +169,18 @@ struct alignas( 128) overaligned
 };
 
 int overaligned::misaligned = 0;
+
+// can be copied, moving throws
+struct throwing_move
+{
+    throwing_move() = default;
+
+    throwing_move( throwing_move const&)
+    {}
+
+    throwing_move( throwing_move &&)
+    { throw my_exception(); }
+};
 
 // counts the stacks in use
 class counting_stack
@@ -945,6 +960,54 @@ void test_output_iterator()
     BOOST_CHECK_EQUAL( ( int)2, vec[1] );
     BOOST_CHECK_EQUAL( ( int)3, vec[2] );
     BOOST_CHECK_EQUAL( ( int)4, vec[3] );
+
+    // post-increment
+    {
+        int sum = 0;
+        coro::coroutine< int >::push_type coro(
+            [&sum]( coro::coroutine< int >::pull_type & c) {
+                sum += c.get();
+                c();
+                sum += c.get();
+            });
+        coro::coroutine< int >::push_type::iterator i = begin( coro);
+        * i++ = 1;
+        BOOST_CHECK_EQUAL( 1, sum);
+        BOOST_CHECK( i != end( coro) );
+        * i++ = 2;
+        BOOST_CHECK_EQUAL( 3, sum);
+        BOOST_CHECK( i == end( coro) );
+    }
+    {
+        int x = 1;
+        coro::coroutine< int & >::push_type coro(
+            []( coro::coroutine< int & >::pull_type & c)
+            { c.get() = 7; });
+        coro::coroutine< int & >::push_type::iterator i = begin( coro);
+        * i++ = x;
+        BOOST_CHECK_EQUAL( 7, x);
+        BOOST_CHECK( i == end( coro) );
+    }
+
+    // move-only type
+    {
+        int sum = 0;
+        coro::coroutine< std::unique_ptr< int > >::push_type coro(
+            [&sum]( coro::coroutine< std::unique_ptr< int > >::pull_type & c) {
+                for ( std::unique_ptr< int > & p : c)
+                { sum += * p; }
+            });
+        std::vector< std::unique_ptr< int > > ptrs;
+        ptrs.push_back( std::unique_ptr< int >( new int( 1) ) );
+        ptrs.push_back( std::unique_ptr< int >( new int( 2) ) );
+        std::move( ptrs.begin(), ptrs.end(), begin( coro) );
+        BOOST_CHECK_EQUAL( 3, sum);
+    }
+
+#if defined(__cpp_lib_concepts)
+    static_assert( std::output_iterator< coro::coroutine< int >::push_type::iterator, int >, "");
+    static_assert( std::output_iterator< coro::coroutine< int & >::push_type::iterator, int & >, "");
+#endif
 }
 
 void test_iterator_end()
@@ -999,6 +1062,17 @@ void test_iterator_end()
         BOOST_CHECK( ! coro);
         BOOST_CHECK( i == end( coro) );
         BOOST_CHECK( begin( coro) == end( coro) );
+    }
+
+    // value can not be passed, coroutine is not complete
+    {
+        coro::coroutine< throwing_move >::push_type coro(
+            []( coro::coroutine< throwing_move >::pull_type &) {});
+        coro::coroutine< throwing_move >::push_type::iterator i = begin( coro);
+        throwing_move value;
+        BOOST_CHECK_THROW( * i = value, my_exception);
+        BOOST_CHECK( coro);
+        BOOST_CHECK( i != end( coro) );
     }
 }
 

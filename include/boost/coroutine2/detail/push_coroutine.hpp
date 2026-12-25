@@ -7,6 +7,7 @@
 #ifndef BOOST_COROUTINES2_DETAIL_PUSH_COROUTINE_HPP
 #define BOOST_COROUTINES2_DETAIL_PUSH_COROUTINE_HPP
 
+#include <cstddef>
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -83,7 +84,7 @@ public:
     public:
         typedef std::output_iterator_tag iterator_category;
         typedef void value_type;
-        typedef void difference_type;
+        typedef std::ptrdiff_t difference_type;
         typedef void pointer;
         typedef void reference;
 
@@ -97,7 +98,7 @@ public:
         iterator & operator=( T t) {
             BOOST_ASSERT( nullptr != c_);
             try {
-                ( * c_)( t);
+                ( * c_)( std::move( t) );
             } catch (...) {
                 // coroutine is complete unless `t` could not be passed
                 fetch_();
@@ -120,6 +121,11 @@ public:
         }
 
         iterator & operator++() noexcept {
+            return * this;
+        }
+
+        // returns a reference, so that `* i++ = t` is able to set `i` to end
+        iterator & operator++( int) noexcept {
             return * this;
         }
     };
@@ -181,7 +187,7 @@ public:
     public:
         typedef std::output_iterator_tag iterator_category;
         typedef void value_type;
-        typedef void difference_type;
+        typedef std::ptrdiff_t difference_type;
         typedef void pointer;
         typedef void reference;
 
@@ -218,6 +224,11 @@ public:
         }
 
         iterator & operator++() noexcept {
+            return * this;
+        }
+
+        // returns a reference, so that `* i++ = t` is able to set `i` to end
+        iterator & operator++( int) noexcept {
             return * this;
         }
     };
