@@ -129,6 +129,9 @@ public:
             return * this;
         }
     };
+
+    iterator begin() { return iterator( this); }
+    iterator end() { return iterator(); }
 };
 
 template< typename T >
@@ -232,6 +235,9 @@ public:
             return * this;
         }
     };
+
+    iterator begin() { return iterator( this); }
+    iterator end() { return iterator(); }
 };
 
 template<>

@@ -1035,6 +1035,28 @@ void test_output_iterator()
         BOOST_CHECK_EQUAL( 3, sum);
     }
 
+    // std::begin() and std::end()
+    {
+        int sum = 0;
+        std::vector< int > in{ 1, 2, 3 };
+        coro::coroutine< int >::push_type coro1(
+            [&sum]( coro::coroutine< int >::pull_type & c) {
+                for ( int i : c)
+                { sum += i; }
+            });
+        BOOST_CHECK( std::begin( coro1) != std::end( coro1) );
+        std::copy( std::begin( in), std::end( in), std::begin( coro1) );
+        BOOST_CHECK_EQUAL( 6, sum);
+        coro::coroutine< int & >::push_type coro2(
+            [&sum]( coro::coroutine< int & >::pull_type & c) {
+                for ( int & i : c)
+                { sum += i; }
+            });
+        BOOST_CHECK( std::begin( coro2) != std::end( coro2) );
+        std::copy( std::begin( in), std::end( in), std::begin( coro2) );
+        BOOST_CHECK_EQUAL( 12, sum);
+    }
+
 #if defined(__cpp_lib_concepts)
     static_assert( std::output_iterator< coro::coroutine< int >::push_type::iterator, int >, "");
     static_assert( std::output_iterator< coro::coroutine< int & >::push_type::iterator, int & >, "");
