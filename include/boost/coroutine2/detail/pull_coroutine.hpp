@@ -86,7 +86,13 @@ public:
         void increment_() {
             BOOST_ASSERT( nullptr != c_);
             BOOST_ASSERT( * c_);
-            ( * c_)();
+            try {
+                ( * c_)();
+            } catch (...) {
+                // coroutine is complete
+                fetch_();
+                throw;
+            }
             fetch_();
         }
 
@@ -200,7 +206,13 @@ public:
         void increment_() {
             BOOST_ASSERT( nullptr != c_);
             BOOST_ASSERT( * c_);
-            ( * c_)();
+            try {
+                ( * c_)();
+            } catch (...) {
+                // coroutine is complete
+                fetch_();
+                throw;
+            }
             fetch_();
         }
 

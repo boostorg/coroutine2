@@ -73,6 +73,13 @@ public:
     private:
         push_coroutine< T > *   c_{ nullptr };
 
+        void fetch_() noexcept {
+            BOOST_ASSERT( nullptr != c_);
+            if ( ! ( * c_) ) {
+                c_ = nullptr;
+            }
+        }
+
     public:
         typedef std::output_iterator_tag iterator_category;
         typedef void value_type;
@@ -84,13 +91,19 @@ public:
 
         explicit iterator( push_coroutine< T > * c) noexcept :
             c_{ c } {
+            fetch_();
         }
 
         iterator & operator=( T t) {
             BOOST_ASSERT( nullptr != c_);
-            if ( ! ( * c_)( t) ) {
-                c_ = nullptr;
+            try {
+                ( * c_)( t);
+            } catch (...) {
+                // coroutine is complete unless `t` could not be passed
+                fetch_();
+                throw;
             }
+            fetch_();
             return * this;
         }
 
@@ -158,6 +171,13 @@ public:
     private:
         push_coroutine< T & >   *   c_{ nullptr };
 
+        void fetch_() noexcept {
+            BOOST_ASSERT( nullptr != c_);
+            if ( ! ( * c_) ) {
+                c_ = nullptr;
+            }
+        }
+
     public:
         typedef std::output_iterator_tag iterator_category;
         typedef void value_type;
@@ -169,13 +189,19 @@ public:
 
         explicit iterator( push_coroutine< T & > * c) noexcept :
             c_{ c } {
+            fetch_();
         }
 
         iterator & operator=( T & t) {
             BOOST_ASSERT( nullptr != c_);
-            if ( ! ( * c_)( t) ) {
-                c_ = nullptr;
+            try {
+                ( * c_)( t);
+            } catch (...) {
+                // coroutine is complete
+                fetch_();
+                throw;
             }
+            fetch_();
             return * this;
         }
 

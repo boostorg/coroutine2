@@ -947,6 +947,61 @@ void test_output_iterator()
     BOOST_CHECK_EQUAL( ( int)4, vec[3] );
 }
 
+void test_iterator_end()
+{
+    using std::begin;
+    using std::end;
+
+    // coroutine-function exits with an exception
+    {
+        coro::coroutine< int >::pull_type coro(
+            []( coro::coroutine< int >::push_type & c) {
+                c( 1);
+                throw my_exception();
+            });
+        coro::coroutine< int >::pull_type::iterator i = begin( coro);
+        BOOST_CHECK( i != end( coro) );
+        BOOST_CHECK_THROW( ++i, my_exception);
+        BOOST_CHECK( ! coro);
+        BOOST_CHECK( i == end( coro) );
+    }
+    {
+        int x = 1;
+        coro::coroutine< int & >::pull_type coro(
+            [&x]( coro::coroutine< int & >::push_type & c) {
+                c( x);
+                throw my_exception();
+            });
+        coro::coroutine< int & >::pull_type::iterator i = begin( coro);
+        BOOST_CHECK( i != end( coro) );
+        BOOST_CHECK_THROW( i++, my_exception);
+        BOOST_CHECK( ! coro);
+        BOOST_CHECK( i == end( coro) );
+    }
+    {
+        coro::coroutine< int >::push_type coro(
+            []( coro::coroutine< int >::pull_type &) { throw my_exception(); });
+        coro::coroutine< int >::push_type::iterator i = begin( coro);
+        BOOST_CHECK( i != end( coro) );
+        BOOST_CHECK_THROW( * i = 1, my_exception);
+        BOOST_CHECK( ! coro);
+        BOOST_CHECK( i == end( coro) );
+        // iterator to a complete coroutine
+        BOOST_CHECK( begin( coro) == end( coro) );
+    }
+    {
+        int x = 1;
+        coro::coroutine< int & >::push_type coro(
+            []( coro::coroutine< int & >::pull_type &) { throw my_exception(); });
+        coro::coroutine< int & >::push_type::iterator i = begin( coro);
+        BOOST_CHECK( i != end( coro) );
+        BOOST_CHECK_THROW( * i = x, my_exception);
+        BOOST_CHECK( ! coro);
+        BOOST_CHECK( i == end( coro) );
+        BOOST_CHECK( begin( coro) == end( coro) );
+    }
+}
+
 std::vector< int > vec;
 coro::coroutine< void >::pull_type * child = nullptr;
 
@@ -1019,6 +1074,7 @@ boost::unit_test::test_suite * init_unit_test_suite( int, char* [])
     test->add( BOOST_TEST_CASE( & test_coroutine_fn) );
     test->add( BOOST_TEST_CASE( & test_input_iterator) );
     test->add( BOOST_TEST_CASE( & test_output_iterator) );
+    test->add( BOOST_TEST_CASE( & test_iterator_end) );
     test->add( BOOST_TEST_CASE( & test_chaining) );
 
     return test;
